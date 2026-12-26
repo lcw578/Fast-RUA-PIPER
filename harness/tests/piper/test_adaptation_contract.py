@@ -41,7 +41,7 @@ def test_eval_default_data_is_relative_to_the_main_git_repository(tmp_path):
 
     assert result.returncode == 0, result.stderr
     common_dir = Path(subprocess.check_output(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT.parent.parent, text=True
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT.parent, text=True
     ).strip())
     expected = common_dir.parent.parent / "fast_rua_piper_data"
     assert Path(capture.read_text().strip()) == expected
