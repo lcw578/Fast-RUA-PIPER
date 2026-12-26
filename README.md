@@ -114,7 +114,134 @@ TASK=AnimalsInBinTask SEED=0 \
 
 For **RoboTwin 2.0**, **RoboCasa**, and **RoboDojo**, see the [benchmark guide](docs/getting_started/quickstart.md#other-simulation-benchmarks).
 
-### 3. Real-Robot Testing (Franka FR3)
+### 3. Real-Robot Deployment (PiPER Dual-Arm)
+
+This repository includes a dual-arm PiPER adapter for ROS 2 Humble. It reuses an already-running `piper_ros` driver and exposes the Fast-RUA `robot.*` interface for state, RGB-D perception, read-only motion previews, and guarded control. Fast-RUA does **not** configure CAN, enable the arms, or launch the vendor driver.
+
+The tested deployment is split between a robot workstation and a GPU workstation:
+
+- **Robot workstation:** ROS 2 Humble, the PiPER ROS workspace and driver, three RGB-D camera streams, the Fast-RUA checkout, and the Python 3.11 harness environment.
+- **GPU workstation:** the Fast-RUA checkpoint, vLLM, and SAM3. The robot workstation reaches the model gateway and SAM3 through local SSH forwards on ports `48710` and `18300`.
+
+#### 1. Configure the robot workstation
+
+Install and build `piper_ros` for the robot first. Start its verified dual-arm launch separately, then confirm that both arms and all three cameras publish the topics configured in [`harness/config/piper.example.json`](harness/config/piper.example.json). The shipped adapter expects ROS 2 Humble for the system-Python ROS process and Python 3.11 for the Fast-RUA harness.
+
+Create the harness environment and local environment file:
+
+```bash
+export FAST_RUA_PIPER_ROOT="$PWD"
+export FAST_RUA_PIPER_DATA="/path/to/fast_rua_piper_data"
+python3.11 -m venv "$FAST_RUA_PIPER_DATA/envs/fast_rua_piper_harness"
+"$FAST_RUA_PIPER_DATA/envs/fast_rua_piper_harness/bin/pip" install -r harness/requirements.txt
+
+cp harness/config/piper.env.example.sh harness/config/piper.env.sh
+```
+
+Edit the ignored `harness/config/piper.env.sh` for the machine. Set `FAST_RUA_PIPER_ROOT`, `FAST_RUA_PIPER_DATA`, `PIPER_ROS_WS`, `RUA_HARNESS_PYTHON`, `PIPER_ROS_SETUP`, and `PIPER_FCL_PATH` to the local checkout, data directory, built PiPER workspace, Python 3.11 interpreter, ROS overlay, and Python 3.10-compatible `python-fcl` module respectively. The example file contains placeholder paths. Keep this local file and hardware calibration data out of Git.
+
+The adapter also expects the operator-reviewed calibration bundle outside the repository:
+
+```text
+$FAST_RUA_PIPER_DATA/
+└── calibration/
+    ├── piper_motion.json
+    └── archive/2026-12-18-joint-sdqkt6b0/piper_observer.joint-trial.json
+```
+
+The archived observer profile is checked against a SHA-256 pinned in the adapter. `piper_motion.json` must contain the matching calibration review and workspace frame. The public repository does not contain these robot-specific calibration files. A different PiPER rig needs its own calibration and corresponding review before motion can be enabled. The JSON example is a topic and hardware reference, not a substitute for calibrated transforms.
+
+#### 2. Verify read-only access
+
+Check the local harness without ROS, then inspect live dual-arm feedback. Both commands are read-only:
+
+```bash
+./examples/eval/eval_piper.sh --demo --check
+
+ALLOW_MOTION=0 ./examples/eval/eval_piper.sh --robot \
+  --cell 'print(robot.state())'
+```
+
+After verifying the three RGB-D streams, use `--with-cameras` for synchronized camera observations:
+
+```bash
+ALLOW_MOTION=0 ./examples/eval/eval_piper.sh --robot --with-cameras \
+  --cell 'print(robot.state()); print(robot.look("head"))'
+```
+
+The `--robot` path stays read-only unless motion is explicitly enabled. Reports and screenshots are written under `$FAST_RUA_PIPER_DATA/runs/`, outside the Git repository.
+
+#### 3. Start model and SAM3 services on the GPU workstation
+
+Use a Fast-RUA checkpoint and SAM3 checkpoint available on the GPU workstation. The PiPER task runner currently expects the served model name `fast-rua-qwen27b` and local service ports `48710` and `18300`:
+
+```bash
+SERVED_NAME=fast-rua-qwen27b \
+MODEL_PATH=/path/to/Fast-RUA-27B-Real \
+SPEC_METHOD=none \
+SAM3_CHECKPOINT_PATH=/path/to/sam3.pt \
+  bash examples/eval/start_eval_server.sh
+```
+
+`SPEC_METHOD=none` runs standard vLLM. To use DFlash2, set `SPEC_METHOD=dflash` and provide `DRAFT_MODEL` as documented in [`examples/eval/README.md`](examples/eval/README.md). Keep the server running while tasks are active.
+
+#### 4. Forward services to the robot workstation
+
+On the robot workstation, open a dedicated terminal and keep the SSH tunnel alive:
+
+```bash
+REMOTE_HOST=user@gpu-workstation REMOTE_PORT=22 \
+  bash examples/eval/connect_remote_server.sh
+```
+
+Verify both local endpoints before running a task:
+
+```bash
+curl -fsS http://127.0.0.1:48710/health
+curl -fsS http://127.0.0.1:18300/health
+```
+
+#### 5. Run a read-only model task, then enable motion deliberately
+
+Start with `ALLOW_MOTION=0`. The model can inspect camera images and issue motion previews, while the PiPER adapter will not publish arm or gripper commands:
+
+```bash
+ALLOW_MOTION=0 ./examples/eval/eval_piper.sh \
+  --robot --with-cameras --sam3 \
+  --task "Inspect the tabletop and describe the objects."
+```
+
+Live motion requires both the operator-reviewed `piper_motion.json` to allow motion and an explicit `ALLOW_MOTION=1`. Only after checking the workspace, clearances, and calibration on the physical setup, run:
+
+```bash
+ALLOW_MOTION=1 ./examples/eval/eval_piper.sh \
+  --robot --with-cameras --sam3 \
+  --task "Pick up the target object and place it in the tray."
+```
+
+The wrapper adds the required `--allow-motion` flag when `ALLOW_MOTION=1`. For a guarded free-space check on one arm, the optional smoke test requires the same environment variable and an explicit arm selection:
+
+```bash
+ALLOW_MOTION=1 ./examples/eval/piper_stage_b_smoke.sh --arm left
+```
+
+The smoke test moves the selected arm up and down by 3 cm and returns it to the session start pose. Add `--with-gripper` only when the gripper area is clear. Keep people and objects outside the tested motion path and supervise the robot throughout.
+
+#### 6. Run the PiPER test suite
+
+With ROS 2 Humble, the PiPER ROS overlay, the Python 3.11 environment, and `PIPER_FCL_PATH` configured, run:
+
+```bash
+bash harness/scripts/test_piper.sh
+```
+
+The script runs ROS, driver, and collision tests with system Python, then runs the harness tests with the configured Python 3.11 interpreter.
+
+#### PiPER interface and limits
+
+The adapter provides the Fast-RUA `robot.*` contract, including `state`, `goto`, `arc`, `gripper`, `home`, `wait`, camera access, and 3D perception tools. Its motion layer checks the pinned calibration review, workspace and table limits, path collision constraints, and a single-process lock before sending commands. The complete adapter is under [`harness/src/rua_harness/real/piper/`](harness/src/rua_harness/real/piper/), with configuration and task examples under [`harness/config/`](harness/config/) and [`harness/skills/piper/`](harness/skills/piper/).
+
+### 4. Real-Robot Testing (Franka FR3)
 
 Download: [Fast-RUA-27B-Real](https://huggingface.co/Haodong082399/Fast-RUA-27B-Real) · [SAM3](https://huggingface.co/facebook/sam3) · [DFlash2 draft](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2).
 
@@ -138,7 +265,7 @@ TASK="Solve the equation on the whiteboard and write the answer." \
 
 See the [deployment guide](docs/real_robot.md) for remote serving and task skills, or the [adaptation guide](docs/real_robot_adaptation.md) for other single- or dual-arm robots.
 
-### 4. SFT Training on Teacher Trajectories (`sft/`)
+### 5. SFT Training on Teacher Trajectories (`sft/`)
 
 Base model: [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B).
 
@@ -162,7 +289,7 @@ bash sft/scripts/run_sft_qwen35.sh 4B   # or: 9B
 
 See [`sft/README.md`](sft/README.md) for dataset formatting, VQA teacher preparation, and 4B/9B/27B training details.
 
-### 5. Online RL Training on LIBERO (`rl/`)
+### 6. Online RL Training on LIBERO (`rl/`)
 
 Start from your SFT checkpoint or [Fast-RUA-27B-SFT](https://huggingface.co/Haodong082399/Fast-RUA-27B-SFT). Launch [SAM3](https://huggingface.co/facebook/sam3) and run online GRPO RL across all four [LIBERO](https://github.com/Lifelong-Robot-Learning/LIBERO) suites:
 
