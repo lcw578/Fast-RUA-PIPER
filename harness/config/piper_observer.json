@@ -1,0 +1,15 @@
+{
+  "rgbd_ms": 20, "pose_ms": 40, "cameras_ms": 50, "stale_ms": 350,
+  "table_z_m": null,
+  "head": {"prefix": "/dualpiper/middle_camera", "world_camera": null},
+  "left_wrist": {"prefix": "/dualpiper/left_camera"},
+  "right_wrist": {"prefix": "/dualpiper/right_camera"},
+  "left": {
+    "pose": "/end_pose_stamped_left", "joint": "/joint_left",
+    "gripper": "gripper", "world_base": null, "ee_camera": null, "ee_tcp": null
+  },
+  "right": {
+    "pose": "/end_pose_stamped_right", "joint": "/joint_right",
+    "gripper": "gripper", "world_base": null, "ee_camera": null, "ee_tcp": null
+  }
+}

@@ -1,0 +1,6 @@
+name: fast_rua_piper_harness
+channels:
+  - defaults
+dependencies:
+  - python=3.11.18
+  - pip

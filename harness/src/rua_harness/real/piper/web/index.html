@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090e16">
+  <title>PiPER · 机器人监控台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">P</span><span>PiPER<small>ROBOTICS CONSOLE</small></span></a>
+    <div class="system-state"><span class="live-dot"></span><span id="systemLabel">正在连接相机</span><span class="divider"></span><span id="taskMode">等待任务</span></div>
+    <button id="stopButton" class="stop-button" type="button" disabled><span class="stop-icon">■</span>急停 <span class="stop-sub">中断任务</span></button>
+  </header>
+
+  <main>
+    <section class="task-bar">
+      <div><div class="eyebrow">CURRENT SESSION <span id="runId">·</span></div><h1 id="instruction">等待模型任务启动</h1></div>
+      <div class="task-meta"><span class="mode-chip" id="modeChip">待机</span><span id="modelName">PiPER dual-arm</span></div>
+    </section>
+
+    <div class="workspace">
+      <section class="visual-column">
+        <div class="section-head"><div><span class="section-index">01</span><h2>实时相机</h2></div><span class="section-note">RGB · 本地 ROS 订阅</span></div>
+        <div class="camera-grid">
+          <article class="camera-card camera-main"><div class="camera-head"><div><span class="camera-title">场景相机</span><span class="camera-id">MIDDLE / HEAD</span></div><span class="camera-state" id="state-head"><i></i>连接中</span></div><div class="camera-view"><img id="cam-head" alt="场景相机实时画面"><div class="camera-placeholder">等待画面</div><span class="camera-time" id="age-head">—</span></div></article>
+          <article class="camera-card"><div class="camera-head"><div><span class="camera-title">左腕相机</span><span class="camera-id">LEFT WRIST</span></div><span class="camera-state" id="state-left_wrist"><i></i>连接中</span></div><div class="camera-view"><img id="cam-left_wrist" alt="左腕相机实时画面"><div class="camera-placeholder">等待画面</div><span class="camera-time" id="age-left_wrist">—</span></div></article>
+          <article class="camera-card"><div class="camera-head"><div><span class="camera-title">右腕相机</span><span class="camera-id">RIGHT WRIST</span></div><span class="camera-state" id="state-right_wrist"><i></i>连接中</span></div><div class="camera-view"><img id="cam-right_wrist" alt="右腕相机实时画面"><div class="camera-placeholder">等待画面</div><span class="camera-time" id="age-right_wrist">—</span></div></article>
+        </div>
+        <section class="model-view panel"><div class="section-head inner-head"><div><span class="section-index">02</span><h2>模型视觉输入</h2></div><span class="section-note" id="visionNote">等待任务图像</span></div><div class="vision-strip" id="visionStrip"><div class="empty-vision">模型开始任务后，此处显示它收到的图像记录。</div></div></section>
+        <div class="safety-note"><span class="safety-symbol">!</span><div><strong>急停状态以驱动回执为准</strong><span>界面显示服务返回结果。请现场确认机械臂已停止，并保持可触及实体急停。</span></div></div>
+      </section>
+
+      <section class="output-column panel">
+        <div class="section-head output-head"><div><span class="section-index">03</span><h2>模型输出</h2></div><span class="stream-state" id="streamState"><i></i>等待会话</span></div>
+        <div class="output-context"><span class="context-label">任务状态</span><span id="sessionStatus">等待模型任务</span></div>
+        <div class="event-stream" id="eventStream"><div class="empty-stream"><span class="empty-mark">⌁</span><strong>尚无模型输出</strong><span>任务开始后，模型代码、机械臂调用与返回状态将显示在这里。</span></div></div>
+        <div class="output-foot"><span class="stream-indicator"><i></i>本机实时监控</span><span id="eventCount">0 条记录</span></div>
+      </section>
+    </div>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

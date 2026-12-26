@@ -1,0 +1,91 @@
+{
+  "robot": {
+    "name": "piper",
+    "topology": "dual-arm",
+    "interface": "ROS 2 via /home/ccc/piper_ros, dual CAN control"
+  },
+  "hardware": {
+    "grippers": {
+      "left": {
+        "max_opening_m": 0.1,
+        "mode": "binary",
+        "tcp_offset_m": 0.1307889109
+      },
+      "right": {
+        "max_opening_m": 0.1,
+        "mode": "binary",
+        "tcp_offset_m": 0.1307889109
+      }
+    },
+    "cameras": {
+      "head": {
+        "serial": "334622072887",
+        "resolution": "640x360",
+        "calibration": "ROS CameraInfo /dualpiper/middle_camera/color/camera_info"
+      },
+      "left_wrist": {
+        "serial": "336222071773",
+        "resolution": "640x360",
+        "calibration": "ROS CameraInfo /dualpiper/left_camera/color/camera_info"
+      },
+      "right_wrist": {
+        "serial": "317622073745",
+        "resolution": "640x360",
+        "calibration": "ROS CameraInfo /dualpiper/right_camera/color/camera_info"
+      }
+    }
+  },
+  "workspace": {
+    "frame": "world",
+    "xyz_m": [
+      [
+        0.0,
+        -0.75,
+        0.0
+      ],
+      [
+        1.0,
+        0.25,
+        1.0
+      ]
+    ],
+    "table_z_m": 0.0018,
+    "max_bringup_speed_m_s": 0.08
+  },
+  "rgbd_ms": 20,
+  "pose_ms": 40,
+  "cameras_ms": 50,
+  "stale_ms": 350,
+  "table_z_m": 0.0018,
+  "head": {
+    "prefix": "/dualpiper/middle_camera",
+    "world_camera": null
+  },
+  "left_wrist": {
+    "prefix": "/dualpiper/left_camera"
+  },
+  "right_wrist": {
+    "prefix": "/dualpiper/right_camera"
+  },
+  "left": {
+    "pose": "/end_pose_stamped_left",
+    "joint": "/joint_left",
+    "gripper": "gripper",
+    "world_base": null,
+    "ee_camera": null,
+    "ee_tcp": null
+  },
+  "right": {
+    "pose": "/end_pose_stamped_right",
+    "joint": "/joint_right",
+    "gripper": "gripper",
+    "world_base": null,
+    "ee_camera": null,
+    "ee_tcp": null
+  },
+  "calibration_review": {
+    "status": "verified",
+    "profile": "calibration/archive/2026-12-18-joint-sdqkt6b0/piper_observer.joint-trial.json",
+    "source": "operator-verified prior real-robot model calls"
+  }
+}
