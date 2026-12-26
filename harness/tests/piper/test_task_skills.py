@@ -40,7 +40,7 @@ def test_task_skill_is_added_to_initial_card_and_episode_records(tmp_path):
 
     with ObserverClient(demo=True) as source:
         recorder = Recorder()
-        session = PiPERSession(source, "Stack the cups", sam3=True, task_skill="stack_cups")
+        session = PiPERSession(source, "Stack the cups", sam3=False, task_skill="stack_cups")
         session.open(None, recorder, lambda *args: None)
         try:
             card, flags = session.card(None)
